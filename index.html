@@ -1,0 +1,49 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Foto Agora Nitidez IA</title><link rel="stylesheet" href="styles.css"></head><body>
+<header><div class="brand"><span class="mark">◉</span><div><strong>Foto <em>Agora</em></strong><small>NITIDEZ IA • Edição profissional em lote</small></div></div>
+<nav><button class="active">Biblioteca</button><button data-scroll="editar">Editar</button><button data-scroll="preset">Presets</button><button data-scroll="lote">Lote</button><button data-scroll="exportar">Exportar</button></nav></header>
+<main>
+<button class="btn cortina-btn" id="cortinaToggle" aria-expanded="true">▲ Recolher parte de cima</button>
+<section class="hero" id="lote"><div class="hero-copy">
+<span class="eyebrow">✨ Preset Automático inteligente</span>
+<h1>Recupere as desfocadas.<br><span>Salve o lote inteiro.</span></h1>
+<p>Importe 500, 1.000 ou 6.000 fotos. O sistema analisa uma por uma, separa <b>Boas</b>, <b>Desfocadas</b> e <b>Recuperadas</b>, e salva tudo de uma vez na pasta que você escolher.</p>
+<div class="steps"><span><i>1</i>Importar</span><b>›</b><span><i>2</i>Analisar e recuperar</span><b>›</b><span><i>3</i>Salvar tudo</span></div>
+<div class="actions"><label class="btn primary">📁 Importar pasta<input id="folderInput" type="file" accept="image/*" webkitdirectory multiple hidden></label>
+<label class="btn">🖼️ Importar fotos<input id="filesInput" type="file" accept="image/*" multiple hidden></label>
+<button class="btn" id="chooseDest">💾 Escolher onde salvar</button></div>
+<p class="hint" id="destHint">No computador, escolha uma pasta: criaremos “Foto Agora Nitidez IA” dentro dela. No celular, o resultado sai em ZIP.</p></div>
+<div class="counts">
+<div class="total"><span class="cicon">🗂️</span><strong id="total">0</strong><span>Total do lote</span></div>
+<div class="good"><span class="cicon">✅</span><strong id="good">0</strong><span>Boas</span></div>
+<div class="bad"><span class="cicon">🌫️</span><strong id="bad">0</strong><span>Desfocadas</span></div>
+<div class="rec"><span class="cicon">✨</span><strong id="rec">0</strong><span>Recuperadas</span></div></div></section>
+
+<section class="grid">
+<aside class="panel" id="preset"><div class="panelhead"><div><h2>🎛️ Preset Automático</h2><small>Ajuste a força da recuperação</small></div></div>
+<label>Nitidez / recuperação <output id="sharpOut">70</output><input id="sharp" type="range" min="0" max="100" value="70"></label>
+<label>Redução de ruído <output id="noiseOut">45</output><input id="noise" type="range" min="0" max="100" value="45"></label>
+<label>Melhoria facial <output id="faceOut">65</output><input id="face" type="range" min="0" max="100" value="65"></label>
+<label>Sensibilidade para separar desfocadas <output id="sensOut">50</output><input id="sens" type="range" min="0" max="100" value="50"></label>
+<label class="check"><input id="presetGood" type="checkbox"> Aplicar preset também nas boas</label>
+<label class="check"><input id="keepOriginal" type="checkbox" checked> Guardar originais desfocadas</label>
+<div class="engine"><b>🟢 Motor local gratuito</b><span>Análise de qualidade, detecção facial do aparelho quando disponível e processamento real dos pixels. Nada é enviado para servidor e não há custo por foto.</span></div>
+<div class="run"><button class="btn primary big" id="start" disabled>▶ Analisar e recuperar lote</button><div class="runrow"><button class="btn" id="pause" disabled>⏸ Pausar</button><button class="btn danger" id="cancel" disabled>✕ Cancelar</button></div></div>
+<div class="progress"><i id="bar"></i></div><p id="status">Importe as fotos para começar.</p></aside>
+
+<section class="panel compare" id="editar"><div class="panelhead"><div><h2>🔍 Comparação</h2><small>Original × Recuperada</small></div><span id="selectedName">Selecione uma foto da lista</span></div>
+<div class="comparebox" id="compareBox"><div class="empty"><span class="emptyicon">🖼️</span>Original × Recuperada<br><small>Arraste para comparar</small></div>
+<img id="beforeImg" alt="Original"><div id="afterWrap"><img id="afterImg" alt="Recuperada"></div><span class="tag left">ORIGINAL</span><span class="tag right">RECUPERADA</span>
+<input id="compareRange" type="range" min="0" max="100" value="50" aria-label="Comparar antes e depois"></div>
+<div class="actions saveone"><button class="btn primary big" id="saveOne" disabled>💾 Salvar esta foto</button></div>
+<p class="hint">Rodinha do mouse sobre a foto dá zoom. A prévia não reduz o arquivo final: a exportação preserva a resolução original.</p></section>
+
+<section class="panel listpanel"><div class="panelhead"><div><h2>📸 Fotos do lote</h2><small>Toque numa foto para comparar</small></div><input id="search" type="search" placeholder="🔎 Buscar nome…"></div>
+<div class="tabs"><button data-filter="todas" class="active">Todas</button><button data-filter="boa">✅ Boas</button><button data-filter="desfocada">🌫️ Desfocadas</button><button data-filter="recuperada">✨ Recuperadas</button><button data-filter="erro">Erros</button></div>
+<div class="list" id="list"><p class="empty">Nenhuma foto importada.</p></div></section>
+</section>
+
+<section class="panel export" id="exportar"><div><h2>💾 Salvar tudo de uma vez</h2><p>Estrutura criada: <b>Foto Agora Nitidez IA / Boas / Desfocadas / Recuperadas</b>, com relatório do lote.</p></div>
+<div class="actions"><button class="btn primary big" id="saveAll" disabled>💾 Salvar tudo na pasta escolhida</button><button class="btn big" id="downloadZip" disabled>⬇ Baixar ZIP completo</button></div></section>
+</main><footer>Foto Agora Nitidez IA • processamento local • originais preservados</footer>
+<script type="module" src="app.js"></script></body></html>
