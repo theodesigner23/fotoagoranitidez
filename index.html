@@ -11,7 +11,14 @@
 <div class="steps"><span><i>1</i>Importar</span><b>›</b><span><i>2</i>Analisar e recuperar</span><b>›</b><span><i>3</i>Salvar tudo</span></div>
 <div class="actions"><label class="btn primary">📁 Importar pasta<input id="folderInput" type="file" accept="image/*" webkitdirectory multiple hidden></label>
 <label class="btn">🖼️ Importar fotos<input id="filesInput" type="file" accept="image/*" multiple hidden></label>
-<button class="btn" id="chooseDest">💾 Escolher onde salvar</button></div>
+<button class="btn" id="chooseDest">💾 Escolher onde salvar</button>
+<button class="btn" id="monitorBtn">👀 Pasta monitorada</button></div>
+<div id="monitorPanel" hidden><p id="monitorStatus">Pasta monitorada desligada.</p>
+<div class="counts monitor-counts"><div class="good"><span class="cicon">✅</span><strong id="monBoas">0</strong><span>Boas</span></div>
+<div class="bad"><span class="cicon">🌤️</span><strong id="monMedias">0</strong><span>Médias</span></div>
+<div class="rec"><span class="cicon">🌫️</span><strong id="monRuins">0</strong><span>Ruins</span></div></div>
+<p class="hint" id="monitorUltima">Última foto: nenhuma ainda.</p>
+<button class="btn danger" id="monitorStop">⏹ Parar de monitorar</button></div>
 <p class="hint" id="destHint">No computador, escolha uma pasta: criaremos “Foto Agora Nitidez IA” dentro dela. No celular, o resultado sai em ZIP.</p></div>
 <div class="counts">
 <div class="total"><span class="cicon">🗂️</span><strong id="total">0</strong><span>Total do lote</span></div>
@@ -36,7 +43,7 @@
 <img id="beforeImg" alt="Original"><div id="afterWrap"><img id="afterImg" alt="Recuperada"></div><span class="tag left">ORIGINAL</span><span class="tag right">RECUPERADA</span>
 <input id="compareRange" type="range" min="0" max="100" value="50" aria-label="Comparar antes e depois"></div>
 <div class="actions saveone"><button class="btn primary big" id="saveOne" disabled>💾 Salvar esta foto</button></div>
-<p class="hint">Rodinha do mouse sobre a foto dá zoom. A prévia não reduz o arquivo final: a exportação preserva a resolução original.</p></section>
+<p class="hint">Pinça com dois dedos ou rodinha do mouse dá zoom na foto; arraste para mover e dê duplo toque para voltar. A prévia não reduz o arquivo final: a exportação preserva a resolução original.</p></section>
 
 <section class="panel listpanel"><div class="panelhead"><div><h2>📸 Fotos do lote</h2><small>Toque numa foto para comparar</small></div><input id="search" type="search" placeholder="🔎 Buscar nome…"></div>
 <div class="tabs"><button data-filter="todas" class="active">Todas</button><button data-filter="boa">✅ Boas</button><button data-filter="desfocada">🌫️ Desfocadas</button><button data-filter="recuperada">✨ Recuperadas</button><button data-filter="erro">Erros</button></div>

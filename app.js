@@ -130,12 +130,13 @@ function unsharp(ctx,w,h,preset){
     ctx.putImageData(img,0,0);
   }
 }
-async function enhanceFaces(bitmap,ctx,w,h,strength){
+async function enhanceFaces(bitmap,ctx,w,h,strength,escala=1){
   if(!window.FaceDetector||strength<=0)return 0;
   try{
     const faces=await new FaceDetector({fastMode:true,maxDetectedFaces:20}).detect(bitmap);
     for(const f of faces){
-      const b=f.boundingBox,x=Math.max(0,b.x-b.width*.18),y=Math.max(0,b.y-b.height*.18),fw=Math.min(w-x,b.width*1.36),fh=Math.min(h-y,b.height*1.36);
+      const bb=f.boundingBox,b={x:bb.x*escala,y:bb.y*escala,width:bb.width*escala,height:bb.height*escala};
+      const x=Math.max(0,b.x-b.width*.18),y=Math.max(0,b.y-b.height*.18),fw=Math.min(w-x,b.width*1.36),fh=Math.min(h-y,b.height*1.36);
       if(fw<20||fh<20)continue;
       const c=canvas(Math.round(fw),Math.round(fh)),cx=c.getContext('2d');cx.drawImage(ctx.canvas,x,y,fw,fh,0,0,c.width,c.height);
       sharpen(cx,c.width,c.height,strength*.75);
@@ -145,15 +146,18 @@ async function enhanceFaces(bitmap,ctx,w,h,strength){
   }catch{return 0}
 }
 async function recover(bitmap,preset,item){
-  const w=bitmap.width,h=bitmap.height,c=canvas(w,h),ctx=c.getContext('2d',{willReadFrequently:true});
-  ctx.drawImage(bitmap,0,0);adjustColor(ctx,w,h,preset);
+  // padrão dele: foto salva com lado maior 2080px, proporcional, nunca estica; menor mantém
+  const escala=Math.min(1,2080/Math.max(bitmap.width,bitmap.height));
+  const w=Math.max(1,Math.round(bitmap.width*escala)),h=Math.max(1,Math.round(bitmap.height*escala));
+  const c=canvas(w,h),ctx=c.getContext('2d',{willReadFrequently:true});
+  ctx.imageSmoothingQuality='high';ctx.drawImage(bitmap,0,0,w,h);adjustColor(ctx,w,h,preset);
   if(preset.denoise>0){
     const blur=canvas(w,h),bx=blur.getContext('2d');bx.filter=`blur(${Math.max(.4,preset.denoise/55)}px)`;bx.drawImage(c,0,0);
     ctx.globalAlpha=preset.denoise/100*.16;ctx.drawImage(blur,0,0);ctx.globalAlpha=1;
   }
   sharpen(ctx,w,h,preset.sharpen);
   unsharp(ctx,w,h,preset);
-  item.faces=await enhanceFaces(bitmap,ctx,w,h,preset.face);
+  item.faces=await enhanceFaces(bitmap,ctx,w,h,preset.face,escala);
   const blob=await new Promise(res=>c.toBlob(res,item.file.type==='image/png'?'image/png':'image/jpeg',.96));
   if(!blob||!blob.size)throw new Error('não consegui gerar a foto recuperada (foto muito grande?)');
   return blob;
@@ -283,26 +287,74 @@ $('downloadZip').onclick=async()=>{
     setStatus(`ZIP completo baixado com ${entries.length-1} foto(s): Boas, Desfocadas e Recuperadas.`);
   }catch(e){setStatus('Erro ao montar o ZIP: '+e.message,true);throw e;}
 };
-// Zoom com a rodinha do mouse sobre a foto do meio (sem rolar a página)
+// Zoom na foto do meio: rodinha do mouse, pinça de dois dedos, arrastar ampliada, duplo toque/clique volta
 (function(){
   const box=$('compareBox');if(!box)return;
   const wrap=document.createElement('div');wrap.className='zoomwrap';
   const before=$('beforeImg'),afterWrap=$('afterWrap');
   box.insertBefore(wrap,before);wrap.appendChild(before);wrap.appendChild(afterWrap);
-  let zoom=1;
-  const apply=()=>{wrap.style.transform=`scale(${zoom})`;box.style.cursor=zoom>1?'zoom-out':'zoom-in';};
+  let zoom=1,tx=0,ty=0;
+  const clampPan=()=>{
+    const r=box.getBoundingClientRect();
+    const mx=Math.max(0,(zoom-1)*r.width/2),my=Math.max(0,(zoom-1)*r.height/2);
+    tx=Math.min(mx,Math.max(-mx,tx));ty=Math.min(my,Math.max(-my,ty));
+  };
+  const apply=()=>{clampPan();wrap.style.transform=`translate(${tx}px,${ty}px) scale(${zoom})`;box.style.cursor=zoom>1?'grab':'zoom-in';};
+  const reset=()=>{zoom=1;tx=0;ty=0;apply();};
+  // amplia mantendo o ponto (px,py) da tela parado
+  const zoomAt=(px,py,factor)=>{
+    const r=box.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+    const novo=Math.min(6,Math.max(1,zoom*factor)),k=novo/zoom;
+    tx=(px-cx)-(px-cx-tx)*k;ty=(py-cy)-(py-cy-ty)*k;zoom=novo;
+    if(zoom<=1.01){zoom=1;tx=0;ty=0;}
+    apply();
+  };
   box.addEventListener('wheel',e=>{
     if(!state.selected)return;
     e.preventDefault();
-    const r=box.getBoundingClientRect();
-    wrap.style.transformOrigin=`${(e.clientX-r.left)/r.width*100}% ${(e.clientY-r.top)/r.height*100}%`;
-    zoom=Math.min(6,Math.max(1,zoom*(e.deltaY<0?1.18:1/1.18)));
-    if(zoom<=1.01)zoom=1;
-    apply();
+    zoomAt(e.clientX,e.clientY,e.deltaY<0?1.18:1/1.18);
   },{passive:false});
-  box.addEventListener('dblclick',()=>{zoom=1;apply();});
+  box.addEventListener('dblclick',e=>{if(zoom>1)reset();else zoomAt(e.clientX,e.clientY,2.5);});
+  // Pinça (dois dedos) + arrastar com um dedo quando ampliada + duplo toque
+  const pointers=new Map();let pinchDist=0,pinchMid=null,lastTap=0,downAt=null,moved=0;
+  const distMid=()=>{const p=[...pointers.values()];return{d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2};};
+  box.addEventListener('pointerdown',e=>{
+    if(!state.selected||e.target.id==='compareRange')return;
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    try{box.setPointerCapture(e.pointerId);}catch(_){}
+    if(pointers.size===2){const m=distMid();pinchDist=m.d;pinchMid=m;}
+    if(pointers.size===1){downAt={x:e.clientX,y:e.clientY,t:Date.now()};moved=0;}
+  });
+  box.addEventListener('pointermove',e=>{
+    if(!pointers.has(e.pointerId))return;
+    const prev=pointers.get(e.pointerId);
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pointers.size===2){
+      e.preventDefault();
+      const m=distMid();
+      if(pinchDist>0)zoomAt(m.x,m.y,m.d/pinchDist);
+      if(pinchMid){tx+=m.x-pinchMid.x;ty+=m.y-pinchMid.y;apply();}
+      pinchDist=m.d;pinchMid=m;moved+=10;
+    }else if(pointers.size===1&&zoom>1){
+      e.preventDefault();
+      tx+=e.clientX-prev.x;ty+=e.clientY-prev.y;moved+=Math.abs(e.clientX-prev.x)+Math.abs(e.clientY-prev.y);apply();
+    }
+  },{passive:false});
+  const soltar=e=>{
+    const eraPinca=pointers.size===2;
+    pointers.delete(e.pointerId);
+    if(pointers.size<2){pinchDist=0;pinchMid=null;}
+    if(!eraPinca&&downAt&&moved<8&&Date.now()-downAt.t<1200&&e.pointerType==='touch'){
+      const agora=Date.now();
+      if(agora-lastTap<450){lastTap=0;if(zoom>1)reset();else zoomAt(e.clientX,e.clientY,2.5);}
+      else lastTap=agora;
+    }
+    if(pointers.size===0)downAt=null;
+  };
+  box.addEventListener('pointerup',soltar);
+  box.addEventListener('pointercancel',soltar);
   const origSelect=select;
-  select=function(item){zoom=1;apply();origSelect(item);counts();};
+  select=function(item){reset();origSelect(item);counts();};
 })();
 addEventListener('beforeunload',e=>{if(state.running){e.preventDefault();e.returnValue=''}});
 counts();
@@ -316,3 +368,79 @@ function recolherCortina(recolher){
   btn.setAttribute('aria-expanded',String(!recolher));
 }
 $('cortinaToggle').onclick=()=>recolherCortina(!$('lote').classList.contains('recolhido'));
+
+// Pasta monitorada ao vivo: foto nova entra, é recuperada e separada em Boas/Médias/Ruins
+// dentro de "Foto Agora Nitidez" na própria pasta monitorada. Original nunca é apagado.
+const monitor={ligado:false,pasta:null,saida:{},vistos:new Set(),pendentes:new Map(),fila:[],processando:false,timer:null,contadores:{Boas:0,'Médias':0,Ruins:0}};
+function faixaDe(classe){return classe==='boa'?'Boas':classe==='revisar'?'Médias':'Ruins'}
+function monitorUI(texto){
+  $('monitorPanel').hidden=false;
+  if(texto)$('monitorStatus').textContent=texto;
+  $('monBoas').textContent=fmt(monitor.contadores.Boas);
+  $('monMedias').textContent=fmt(monitor.contadores['Médias']);
+  $('monRuins').textContent=fmt(monitor.contadores.Ruins);
+}
+async function monitorProcessar(file){
+  const item={name:file.name,file,classe:null,score:null,recoveredBlob:null,faces:0};
+  const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});
+  try{
+    item.width=bitmap.width;item.height=bitmap.height;
+    const{stats}=analyze(bitmap);item.score=stats.sharpness;
+    item.classe=classifyPhoto(stats.sharpness,controls().sensitivity);
+    item.recoveredBlob=await recover(bitmap,autoPreset(stats,controls()),item);
+  }finally{bitmap.close?.()}
+  const faixa=faixaDe(item.classe);
+  const nome=safeName(file.name.replace(/\.[^.]+$/,'')+(file.type==='image/png'?'.png':'.jpg'));
+  let final=nome,n=2;
+  while(true){try{await monitor.saida[faixa].getFileHandle(final);const p=nome.lastIndexOf('.');final=`${nome.slice(0,p)} (${n++})${nome.slice(p)}`}catch{break}}
+  await writeFile(monitor.saida[faixa],final,item.recoveredBlob);
+  monitor.contadores[faixa]++;
+  $('monitorUltima').textContent=`Última foto: ${file.name} → ${faixa} (nitidez ${Math.round(item.score)})`;
+  monitorUI(`👀 Monitorando “${monitor.pasta.name}” — salvando em Foto Agora Nitidez / Boas / Médias / Ruins.`);
+}
+async function monitorVarredura(primeira=false){
+  if(!monitor.ligado)return;
+  try{
+    for await(const handle of monitor.pasta.values()){
+      if(handle.kind!=='file')continue; // ignora subpastas, inclusive a de saída
+      if(!/\.(jpe?g|png|webp|bmp)$/i.test(handle.name))continue;
+      const file=await handle.getFile();
+      const chave=`${file.name}|${file.size}|${file.lastModified}`;
+      if(monitor.vistos.has(chave))continue;
+      if(primeira){monitor.vistos.add(chave);continue} // só fotos que entrarem depois de ligar
+      // espera o arquivo parar de crescer (cópia terminada) antes de processar
+      if(monitor.pendentes.get(chave)!==file.size){monitor.pendentes.set(chave,file.size);continue}
+      monitor.pendentes.delete(chave);monitor.vistos.add(chave);
+      monitor.fila.push(file);
+    }
+  }catch(e){monitorUI('Erro ao vigiar a pasta: '+e.message);return}
+  if(monitor.processando)return;
+  monitor.processando=true;
+  while(monitor.fila.length&&monitor.ligado){
+    const file=monitor.fila.shift();
+    try{await monitorProcessar(file)}catch(e){$('monitorUltima').textContent=`Erro em ${file.name}: ${e.message}`}
+  }
+  monitor.processando=false;
+}
+async function ligarMonitor(pasta){
+  monitor.pasta=pasta;
+  const raiz=await pasta.getDirectoryHandle('Foto Agora Nitidez',{create:true});
+  for(const faixa of['Boas','Médias','Ruins'])monitor.saida[faixa]=await raiz.getDirectoryHandle(faixa,{create:true});
+  monitor.vistos.clear();monitor.pendentes.clear();monitor.fila=[];
+  monitor.contadores={Boas:0,'Médias':0,Ruins:0};monitor.ligado=true;
+  await monitorVarredura(true);
+  monitorUI(`👀 Monitorando “${pasta.name}” — jogue fotos nela que eu recupero e separo em Foto Agora Nitidez / Boas / Médias / Ruins.`);
+  $('monitorUltima').textContent='Última foto: nenhuma ainda. Aguardando foto nova…';
+  clearInterval(monitor.timer);
+  monitor.timer=setInterval(()=>monitorVarredura(),3000);
+}
+$('monitorBtn').onclick=async()=>{
+  if(!window.showDirectoryPicker){monitorUI('⚠️ Pasta monitorada só funciona no Chrome ou Edge do computador. Abra este site no Chrome do PC para usar.');setStatus('Pasta monitorada: use o Chrome ou Edge do computador.',true);return}
+  try{const pasta=await showDirectoryPicker({mode:'readwrite'});await ligarMonitor(pasta)}
+  catch(e){if(e.name!=='AbortError')monitorUI('Não consegui ligar a pasta monitorada: '+e.message)}
+};
+$('monitorStop').onclick=()=>{
+  monitor.ligado=false;clearInterval(monitor.timer);monitor.fila=[];
+  monitorUI('⏹ Pasta monitorada parada. As fotos já separadas continuam em Foto Agora Nitidez.');
+};
+window.fotoAgoraMonitor={ligarComPasta:ligarMonitor,estado:()=>({ligado:monitor.ligado,contadores:{...monitor.contadores},vistos:monitor.vistos.size})};

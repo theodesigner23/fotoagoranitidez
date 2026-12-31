@@ -27,8 +27,9 @@ export function autoPreset(stats,controls={}){
   const sharp=clamp(controls.sharpness??70),noise=clamp(controls.noise??45),face=clamp(controls.face??65);
   const blurNeed=clamp(100-Math.sqrt(stats.sharpness)*7);
   return{
-    exposure:clamp((128-stats.mean)/2.2,-28,28),
-    contrast:clamp((58-stats.contrast)*.55,-12,28),
+    // balanceamento automático: escura clareia, clara escurece, mirando o brilho do meio sem estourar
+    exposure:clamp((125-stats.mean)*.8,-68,68),
+    contrast:clamp((56-stats.contrast)*.5,-15,30),
     saturation:clamp((42-stats.saturation)*.35,-8,22),
     sharpen:clamp((18+blurNeed*.72)*(sharp/70),0,100),
     denoise:clamp(noise*(stats.mean<95?1:.62),0,100),

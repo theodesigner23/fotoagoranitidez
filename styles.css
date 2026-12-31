@@ -119,8 +119,10 @@ footer{text-align:center;color:#66748a;padding:30px 16px 36px;font-size:14px}
 }
 
 
-.comparebox .zoomwrap{position:absolute;inset:0;transform-origin:50% 50%}
-.comparebox{cursor:zoom-in}
+.comparebox .zoomwrap{position:absolute;inset:0;transform-origin:50% 50%;will-change:transform}
+.comparebox{cursor:zoom-in;touch-action:none}
+.comparebox img{-webkit-user-drag:none;user-select:none}
+#compareRange{touch-action:auto}
 #status.erro{color:#ff7a7a;font-weight:700}
 .actions.saveone{margin-top:12px}
 
@@ -133,3 +135,7 @@ footer{text-align:center;color:#66748a;padding:30px 16px 36px;font-size:14px}
 .hero.recolhido .counts strong{font-size:22px;display:inline;margin:0 4px}
 .hero.recolhido .cicon{font-size:14px}
 body.cortina .comparebox{height:min(80vh,900px)}
+
+#monitorPanel{margin-top:14px;border:1px solid var(--line);border-radius:15px;padding:14px;background:#0b0f16}
+#monitorStatus{font-weight:800;margin:0 0 10px}
+.monitor-counts{grid-template-columns:repeat(3,1fr)}
